@@ -17,13 +17,53 @@ Including another URLconf
 
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
 from plants import views
+from plants import api
+from rest_framework.routers import DefaultRouter
+from rest_framework_simplejwt.views import TokenRefreshView
+
+router = DefaultRouter()
+router.register('plants', api.PlantViewSet)
+router.register('favorites', api.FavoriteViewSet, basename='favorite')
+router.register('reviews', api.ReviewViewSet, basename='review')
+router.register('messages', api.MessageViewSet, basename='message')
+router.register('conversations', api.ConversationViewSet, basename='conversation')
+router.register(
+    'adoption-requests',
+    api.AdoptionRequestViewSet,
+    basename='adoption-request',
+)
+router.register(
+    'notifications',
+    api.UserNotificationViewSet,
+    basename='notification',
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/', include(router.urls)),
+    path('api/auth/login/', api.LoginView.as_view(), name='api-login'),
+    path('api/auth/register/', api.RegisterView.as_view(), name='api-register'),
+    path('api/auth/refresh/', TokenRefreshView.as_view(), name='api-token-refresh'),
+    path(
+        'api/recommendations/',
+        api.RecommendationListView.as_view(),
+        name='api-recommendations',
+    ),
+    path('api/profile/', api.ProfileView.as_view(), name='api-profile'),
+    path(
+        'api/push/devices/',
+        api.FcmDeviceRegistrationView.as_view(),
+        name='api-push-devices',
+    ),
+    path(
+        'api/profiles/<int:user_id>/',
+        api.PublicProfileView.as_view(),
+        name='api-public-profile',
+    ),
     path('', views.home, name='home'),
     path('who-we-are/', views.about, name='about'),
     path('services/', views.services, name='services'),

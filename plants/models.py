@@ -259,3 +259,50 @@ class Message(models.Model):
 
     def __str__(self):
         return f"Message from {self.sender} to {self.receiver}"
+
+
+class UserNotification(models.Model):
+    NEW_MESSAGE = "new_message"
+    ADOPTION_REQUEST = "adoption_request"
+    REQUEST_ACCEPTED = "request_accepted"
+    REQUEST_REJECTED = "request_rejected"
+    REVIEW_RECEIVED = "review_received"
+    TYPE_CHOICES = [
+        (NEW_MESSAGE, "New message"),
+        (ADOPTION_REQUEST, "Adoption request"),
+        (REQUEST_ACCEPTED, "Request accepted"),
+        (REQUEST_REJECTED, "Request rejected"),
+        (REVIEW_RECEIVED, "Review received"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+    notification_type = models.CharField(max_length=32, choices=TYPE_CHOICES)
+    title = models.CharField(max_length=120)
+    body = models.TextField()
+    data = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_read = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"{self.title} for {self.user}"
+
+
+class FcmDevice(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="fcm_devices",
+    )
+    token = models.CharField(max_length=4096, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"FCM device for {self.user}"

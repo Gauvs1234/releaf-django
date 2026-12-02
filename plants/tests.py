@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from rest_framework.test import APIClient
 
 from .models import (
     AdoptionRequest,
@@ -18,6 +19,56 @@ from .models import (
 )
 from .forms import PlantForm, ProfileForm, ReviewForm
 from .recommendations import calculate_match, score_plant_match
+
+
+class PlantApiTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.owner = user_model.objects.create_user(
+            username="api-owner",
+            password="StrongTestPassword123!",
+        )
+        self.other_user = user_model.objects.create_user(
+            username="api-other",
+            password="StrongTestPassword123!",
+        )
+        self.plant = Plant.objects.create(
+            name="API Plant",
+            species="Dracaena",
+            age=2,
+            care_tips="Water sparingly.",
+            location="Chandigarh",
+            image="plants/api-plant.jpg",
+            owner=self.owner,
+        )
+        self.client = APIClient()
+
+    def test_plant_list_is_public_but_anonymous_writes_are_denied(self):
+        response = self.client.get(reverse("plant-list"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(
+            self.client.post(reverse("plant-list"), {}).status_code,
+            401,
+        )
+
+    def test_only_plant_owner_can_update_and_cannot_change_owner(self):
+        url = reverse("plant-detail", args=[self.plant.pk])
+        self.client.force_authenticate(user=self.other_user)
+
+        self.assertEqual(self.client.patch(url, {"name": "Changed"}).status_code, 403)
+
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.patch(
+            url,
+            {"name": "Updated Plant", "owner": self.other_user.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.plant.refresh_from_db()
+        self.assertEqual(self.plant.name, "Updated Plant")
+        self.assertEqual(self.plant.owner, self.owner)
 
 
 class HomeTests(TestCase):
